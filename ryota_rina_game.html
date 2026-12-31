@@ -1,0 +1,619 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>リョウタ＆リナの大冒険！モンスター大戦争</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; min-height: 100dvh; overscroll-behavior: none; }
+  body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #23192d;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    color: #fff;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .wrap {
+    width: 100%;
+    max-width: 960px;
+    background: #fff4e4;
+    border: 4px solid #5b3a29;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 12px 34px rgba(0,0,0,0.5);
+  }
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 8px 12px;
+    background: #6d435a;
+    font-weight: 800;
+    font-size: clamp(11px, 2.8vw, 17px);
+  }
+  .hud-right { display: flex; align-items: center; gap: 8px; }
+  .mute-btn {
+    border: 2px solid #3a2412;
+    border-radius: 8px;
+    background: #fff4e4;
+    color: #3a2412;
+    font-weight: 800;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 12px;
+    touch-action: manipulation;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    touch-action: none;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    padding: 10px 10px 6px;
+    background: #edd4b8;
+  }
+  .options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 4px 10px 10px;
+    background: #edd4b8;
+  }
+  .btn {
+    border: 3px solid #4a2e16;
+    border-radius: 14px;
+    padding: 12px 6px;
+    min-height: 58px;
+    font-size: clamp(12px, 3.2vw, 20px);
+    font-weight: 900;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.08s ease, opacity 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-ryota { background: linear-gradient(#ffe082, #f4a261); color: #2b1a0e; }
+  .btn-rina  { background: linear-gradient(#ffc2d4, #ff758f); color: #3b0d1e; }
+  .btn-weapon { background: linear-gradient(#90e0ef, #0096c7); color: #05263b; }
+  .btn-dark   { background: linear-gradient(#b5179e, #560bad); color: #fff; }
+  .btn-siren  { background: linear-gradient(#b7e4c7, #2d6a4f); color: #081c15; }
+  .opt-ready { box-shadow: 0 0 0 3px #fff176, 0 0 14px rgba(255,235,59,0.85); }
+  .sub { font-size: clamp(10px, 2.2vw, 13px); font-weight: 700; line-height: 1.2; }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.68);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 20;
+    padding: 16px;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #fff8eb;
+    color: #3a2412;
+    border: 4px solid #6b4423;
+    border-radius: 18px;
+    padding: 24px 28px;
+    text-align: center;
+    max-width: 420px;
+    width: 100%;
+  }
+  .modal h2 { margin: 0 0 10px; font-size: 26px; }
+  .modal button {
+    margin-top: 14px;
+    padding: 12px 24px;
+    font-size: 18px;
+    font-weight: 800;
+    border: 3px solid #4a2e16;
+    border-radius: 12px;
+    background: #ffd166;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  @media (max-width: 600px) {
+    .options { grid-template-columns: 1fr; }
+    .btn { min-height: 52px; padding: 10px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud">
+    <div>STAGE 1: 魔王の森（右→左）</div>
+    <div id="goldText">GOLD: 120 / 500</div>
+    <div id="hpGaugeText">HPゲージ: 0%</div>
+    <div class="hud-right">
+      <div id="scoreText">撃破: 0</div>
+      <button id="btnMute" class="mute-btn" type="button">SFX ON</button>
+    </div>
+  </div>
+  <canvas id="game" width="960" height="540"></canvas>
+  <div class="controls">
+    <button id="btnRyota" class="btn btn-ryota" type="button">
+      <span>男の子剣士リョウタ出撃</span>
+      <span class="sub">50G / 前衛・近接</span>
+    </button>
+    <button id="btnRina" class="btn btn-rina" type="button">
+      <span>お姫様魔法リナ出撃</span>
+      <span class="sub">120G / 広範囲魔法・回復</span>
+    </button>
+  </div>
+  <div class="options">
+    <button id="btnWeapon" class="btn btn-weapon" type="button">
+      <span>[武器] 聖剣旋風</span>
+      <span class="sub">HP満タン / 全体斬撃</span>
+    </button>
+    <button id="btnDark" class="btn btn-dark" type="button">
+      <span>[闇] シャドウ・ノヴァ</span>
+      <span class="sub">HP満タン / 大ダメ＆鈍足</span>
+    </button>
+    <button id="btnSiren" class="btn btn-siren" type="button">
+      <span>[サイル] 精霊の歌声</span>
+      <span class="sub">HP満タン / 全回復＆撃退</span>
+    </button>
+  </div>
+</div>
+<div id="overlay" class="overlay">
+  <div class="modal">
+    <h2 id="resultTitle">勝利！</h2>
+    <p id="resultDesc">左側の魔王城を攻略しました！</p>
+    <button id="btnRetry" type="button">もう一度あそぶ</button>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const goldText = document.getElementById('goldText');
+  const hpGaugeText = document.getElementById('hpGaugeText');
+  const scoreText = document.getElementById('scoreText');
+  const btnMute = document.getElementById('btnMute');
+  const btnRyota = document.getElementById('btnRyota');
+  const btnRina = document.getElementById('btnRina');
+  const btnWeapon = document.getElementById('btnWeapon');
+  const btnDark = document.getElementById('btnDark');
+  const btnSiren = document.getElementById('btnSiren');
+  const overlay = document.getElementById('overlay');
+  const resultTitle = document.getElementById('resultTitle');
+  const resultDesc = document.getElementById('resultDesc');
+  const btnRetry = document.getElementById('btnRetry');
+
+  let audioCtx = null;
+  let muted = false;
+  let lastSfxTime = 0;
+  let lastTouchEnd = 0;
+
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTouchEnd <= 300) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+
+  function ensureAudio() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  document.addEventListener('pointerdown', () => ensureAudio(), { passive: true });
+
+  function playTone(freq, endFreq, duration, type, volume, delay) {
+    if (muted) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime + (delay || 0);
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq && endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume || 0.12, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSfx(kind) {
+    if (muted) return;
+    const nowMs = performance.now();
+    if ((kind === 'hit' || kind === 'enemyHit') && nowMs - lastSfxTime < 75) return;
+    if (kind === 'hit' || kind === 'enemyHit') lastSfxTime = nowMs;
+    if (kind === 'spawnRyota') {
+      playTone(330, 660, 0.14, 'square', 0.08, 0);
+      playTone(495, 880, 0.14, 'triangle', 0.10, 0.06);
+    } else if (kind === 'spawnRina') {
+      playTone(587, 880, 0.16, 'sine', 0.12, 0);
+      playTone(880, 1320, 0.22, 'triangle', 0.10, 0.07);
+    } else if (kind === 'hit') {
+      playTone(260, 110, 0.08, 'sawtooth', 0.07, 0);
+    } else if (kind === 'magic') {
+      playTone(740, 1480, 0.16, 'sine', 0.10, 0);
+    } else if (kind === 'enemyHit') {
+      playTone(170, 75, 0.09, 'square', 0.06, 0);
+    } else if (kind === 'kill') {
+      playTone(523, 784, 0.11, 'triangle', 0.11, 0);
+      playTone(784, 1046, 0.15, 'sine', 0.11, 0.07);
+    } else if (kind === 'weapon') {
+      playTone(220, 1200, 0.28, 'sawtooth', 0.13, 0);
+      playTone(440, 1560, 0.25, 'square', 0.08, 0.06);
+    } else if (kind === 'dark') {
+      playTone(190, 55, 0.55, 'sawtooth', 0.15, 0);
+      playTone(120, 40, 0.65, 'triangle', 0.14, 0.05);
+    } else if (kind === 'siren') {
+      playTone(659, 987, 0.22, 'sine', 0.13, 0);
+      playTone(880, 1318, 0.32, 'sine', 0.12, 0.10);
+    } else if (kind === 'win') {
+      playTone(523, 523, 0.14, 'triangle', 0.14, 0);
+      playTone(659, 659, 0.14, 'triangle', 0.14, 0.14);
+      playTone(784, 784, 0.14, 'triangle', 0.14, 0.28);
+      playTone(1046, 1046, 0.40, 'triangle', 0.16, 0.42);
+    } else if (kind === 'lose') {
+      playTone(392, 349, 0.20, 'sawtooth', 0.10, 0);
+      playTone(220, 146, 0.45, 'sawtooth', 0.10, 0.24);
+    }
+  }
+
+  btnMute.addEventListener('click', () => {
+    muted = !muted;
+    btnMute.textContent = muted ? 'MUTE OFF' : 'SFX ON';
+  });
+
+  const GROUND_Y = 448;
+  const ENEMY_BASE_X = 95;
+  const PLAYER_BASE_X = 865;
+  const COST_RYOTA = 50;
+  const COST_RINA = 120;
+
+  let state;
+  function resetGame() {
+    state = {
+      gold: 120, maxGold: 500, kills: 0, time: 0,
+      playerHp: 1000, playerMaxHp: 1000,
+      enemyHp: 2000, enemyMaxHp: 2000,
+      hpGauge: 0, maxHpGauge: 100,
+      units: [], effects: [], banner: '', bannerTimer: 0,
+      spawnTimer: 1.4, ended: false, cdRyota: 0, cdRina: 0
+    };
+    overlay.classList.remove('show');
+  }
+
+  function addHpGauge(amount) {
+    state.hpGauge = Math.min(state.maxHpGauge, state.hpGauge + amount);
+  }
+
+  function spawnUnit(side, kind) {
+    if (state.ended) return;
+    if (side === 'player') {
+      if (kind === 'ryota') {
+        if (state.gold < COST_RYOTA || state.cdRyota > 0) return;
+        state.gold -= COST_RYOTA;
+        state.cdRyota = 0.7;
+        state.units.push({ side, kind, x: PLAYER_BASE_X - 35, hp: 250, maxHp: 250, atk: 44, speed: 80, range: 48, cd: 0, atkSpd: 0.88, r: 23, slowTimer: 0 });
+        playSfx('spawnRyota');
+      } else {
+        if (state.gold < COST_RINA || state.cdRina > 0) return;
+        state.gold -= COST_RINA;
+        state.cdRina = 1.4;
+        state.units.push({ side, kind, x: PLAYER_BASE_X - 20, hp: 175, maxHp: 175, atk: 68, speed: 60, range: 185, cd: 0, atkSpd: 1.4, r: 23, slowTimer: 0 });
+        playSfx('spawnRina');
+      }
+    } else {
+      const roll = Math.random();
+      const arch = kind === 'boss' ? 'boss' : (roll < 0.34 ? 'poke' : (roll < 0.68 ? 'dq' : 'villain'));
+      const isBoss = arch === 'boss';
+      state.units.push({
+        side, kind: arch,
+        x: ENEMY_BASE_X + 35,
+        hp: isBoss ? 640 : (arch === 'villain' ? 210 : 155),
+        maxHp: isBoss ? 640 : (arch === 'villain' ? 210 : 155),
+        atk: isBoss ? 56 : (arch === 'villain' ? 32 : 25),
+        speed: isBoss ? 36 : (arch === 'poke' ? 68 : 54),
+        range: isBoss ? 66 : 48,
+        cd: 0, atkSpd: isBoss ? 1.25 : 1.0,
+        r: isBoss ? 35 : 22, slowTimer: 0
+      });
+    }
+  }
+
+  function triggerOption(mode) {
+    if (state.ended || state.hpGauge < state.maxHpGauge) return;
+    state.hpGauge = 0;
+    if (mode === 'weapon') {
+      state.banner = '必殺【武器：聖剣旋風】発動！';
+      state.bannerTimer = 1.6;
+      for (const u of state.units) if (u.side === 'enemy') u.hp -= 240;
+      state.enemyHp = Math.max(0, state.enemyHp - 260);
+      state.effects.push({ x: 480, y: GROUND_Y - 70, r: 20, maxR: 430, alpha: 0.95, color: '#00b4d8', kind: 'ring' });
+      playSfx('weapon');
+    } else if (mode === 'dark') {
+      state.banner = '必殺【闇：シャドウ・ノヴァ】発動！';
+      state.bannerTimer = 1.6;
+      for (const u of state.units) {
+        if (u.side === 'enemy') { u.hp -= 320; u.slowTimer = 5.0; }
+      }
+      state.enemyHp = Math.max(0, state.enemyHp - 340);
+      state.effects.push({ x: 320, y: GROUND_Y - 80, r: 25, maxR: 360, alpha: 0.95, color: '#9b5de5', kind: 'ring' });
+      playSfx('dark');
+    } else if (mode === 'siren') {
+      state.banner = '必殺【サイル：精霊の歌声】発動！';
+      state.bannerTimer = 1.6;
+      state.playerHp = Math.min(state.playerMaxHp, state.playerHp + 420);
+      for (const u of state.units) {
+        if (u.side === 'player') u.hp = Math.min(u.maxHp, u.hp + 160);
+        else { u.x = Math.min(PLAYER_BASE_X - 40, u.x + 150); u.hp -= 90; }
+      }
+      state.effects.push({ x: 560, y: GROUND_Y - 90, r: 30, maxR: 390, alpha: 0.95, color: '#52b788', kind: 'ring' });
+      playSfx('siren');
+    }
+  }
+
+  btnRyota.addEventListener('click', () => { ensureAudio(); spawnUnit('player', 'ryota'); });
+  btnRina.addEventListener('click', () => { ensureAudio(); spawnUnit('player', 'rina'); });
+  btnWeapon.addEventListener('click', () => { ensureAudio(); triggerOption('weapon'); });
+  btnDark.addEventListener('click', () => { ensureAudio(); triggerOption('dark'); });
+  btnSiren.addEventListener('click', () => { ensureAudio(); triggerOption('siren'); });
+  btnRetry.addEventListener('click', () => { ensureAudio(); resetGame(); });
+
+  function update(dt) {
+    if (state.ended) return;
+    state.time += dt;
+    state.gold = Math.min(state.maxGold, state.gold + dt * 28);
+    addHpGauge(dt * 4.5);
+    state.cdRyota = Math.max(0, state.cdRyota - dt);
+    state.cdRina = Math.max(0, state.cdRina - dt);
+    state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      const bossChance = Math.min(0.32, state.time / 110);
+      spawnUnit('enemy', Math.random() < bossChance ? 'boss' : 'mob');
+      if (Math.random() < 0.35) spawnUnit('enemy', 'mob');
+      state.spawnTimer = Math.max(1.0, 2.7 - state.time * 0.022);
+    }
+
+    for (const u of state.units) {
+      u.cd = Math.max(0, u.cd - dt);
+      u.slowTimer = Math.max(0, u.slowTimer - dt);
+      const dir = u.side === 'player' ? -1 : 1;
+      let target = null;
+      let bestDist = Infinity;
+      for (const o of state.units) {
+        if (o.side === u.side || o.hp <= 0) continue;
+        const d = (o.x - u.x) * dir;
+        if (d >= -12 && d <= u.range && d < bestDist) { bestDist = d; target = o; }
+      }
+      const baseDist = u.side === 'player' ? (u.x - ENEMY_BASE_X) : (PLAYER_BASE_X - u.x);
+      const hitBase = baseDist <= u.range;
+
+      if (target || hitBase) {
+        if (u.cd <= 0) {
+          u.cd = u.atkSpd;
+          if (u.kind === 'rina') {
+            const tx = target ? target.x : ENEMY_BASE_X + 20;
+            state.effects.push({ x: tx, y: GROUND_Y - 55, r: 10, maxR: 92, alpha: 0.9, color: '#ff758f', kind: 'ring' });
+            for (const o of state.units) {
+              if (o.side !== u.side && Math.abs(o.x - tx) <= 105) o.hp -= u.atk;
+            }
+            if (hitBase) state.enemyHp = Math.max(0, state.enemyHp - u.atk * 0.75);
+            for (const ally of state.units) {
+              if (ally.side === 'player' && Math.abs(ally.x - u.x) <= 140) ally.hp = Math.min(ally.maxHp, ally.hp + 16);
+            }
+            addHpGauge(6);
+            playSfx('magic');
+          } else if (target) {
+            target.hp -= u.atk;
+            if (u.side === 'player') addHpGauge(5);
+            state.effects.push({ x: target.x, y: GROUND_Y - 40, r: 8, maxR: 40, alpha: 0.85, color: u.side === 'player' ? '#ffd166' : '#9b5de5', kind: 'ring' });
+            playSfx(u.side === 'player' ? 'hit' : 'enemyHit');
+          } else if (hitBase) {
+            if (u.side === 'player') { state.enemyHp = Math.max(0, state.enemyHp - u.atk); addHpGauge(7); }
+            else { state.playerHp = Math.max(0, state.playerHp - u.atk); addHpGauge(8); }
+            state.effects.push({ x: u.side === 'player' ? ENEMY_BASE_X + 25 : PLAYER_BASE_X - 25, y: GROUND_Y - 60, r: 10, maxR: 48, alpha: 0.9, color: '#ff9f1c', kind: 'ring' });
+            playSfx(u.side === 'player' ? 'hit' : 'enemyHit');
+          }
+        }
+      } else {
+        const spd = u.speed * (u.slowTimer > 0 ? 0.45 : 1);
+        u.x += dir * spd * dt;
+      }
+    }
+
+    const alive = [];
+    let killedAny = false;
+    for (const u of state.units) {
+      if (u.hp <= 0) {
+        if (u.side === 'enemy') {
+          state.kills += 1;
+          killedAny = true;
+          addHpGauge(u.kind === 'boss' ? 25 : 12);
+          state.gold = Math.min(state.maxGold, state.gold + (u.kind === 'boss' ? 85 : 30));
+        }
+      } else {
+        alive.push(u);
+      }
+    }
+    if (killedAny) playSfx('kill');
+    state.units = alive;
+
+    for (const ef of state.effects) {
+      ef.r += (ef.maxR - ef.r) * Math.min(1, dt * 10);
+      ef.alpha -= dt * 2.1;
+    }
+    state.effects = state.effects.filter(e => e.alpha > 0.02);
+
+    if (state.enemyHp <= 0 || state.playerHp <= 0) {
+      state.ended = true;
+      const win = state.enemyHp <= 0;
+      resultTitle.textContent = win ? '勝利！左側の魔王城を陥落！' : '敗北…味方拠点が陥落';
+      resultDesc.textContent = `撃破数: ${state.kills}体 / 経過時間: ${state.time.toFixed(1)}秒`;
+      overlay.classList.add('show');
+      playSfx(win ? 'win' : 'lose');
+    }
+
+    const gaugePct = Math.floor((state.hpGauge / state.maxHpGauge) * 100);
+    const optReady = state.hpGauge >= state.maxHpGauge && !state.ended;
+    goldText.textContent = `GOLD: ${Math.floor(state.gold)} / ${state.maxGold}`;
+    hpGaugeText.textContent = `HPゲージ: ${gaugePct}%` + (optReady ? ' MAX!' : '');
+    scoreText.textContent = `撃破: ${state.kills}`;
+    btnRyota.disabled = state.gold < COST_RYOTA || state.cdRyota > 0 || state.ended;
+    btnRina.disabled = state.gold < COST_RINA || state.cdRina > 0 || state.ended;
+    btnWeapon.disabled = !optReady;
+    btnDark.disabled = !optReady;
+    btnSiren.disabled = !optReady;
+    btnWeapon.classList.toggle('opt-ready', optReady);
+    btnDark.classList.toggle('opt-ready', optReady);
+    btnSiren.classList.toggle('opt-ready', optReady);
+  }
+
+  function drawBase(x, hp, maxHp, isEnemy) {
+    ctx.fillStyle = isEnemy ? '#3b1d4a' : '#fff0db';
+    ctx.fillRect(x - 44, GROUND_Y - 160, 88, 160);
+    ctx.fillStyle = isEnemy ? '#7209b7' : '#ff758f';
+    ctx.beginPath();
+    ctx.moveTo(x - 56, GROUND_Y - 160);
+    ctx.lineTo(x, GROUND_Y - 220);
+    ctx.lineTo(x + 56, GROUND_Y - 160);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.fillRect(x - 48, GROUND_Y - 242, 96, 12);
+    ctx.fillStyle = isEnemy ? '#e63946' : '#2a9d8f';
+    ctx.fillRect(x - 46, GROUND_Y - 240, 92 * (hp / maxHp), 8);
+  }
+
+  function drawRyota(x, y, r) {
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath(); ctx.moveTo(x + 6, y - 8); ctx.lineTo(x + 28, y + 18); ctx.lineTo(x + 2, y + 20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4ea8de'; ctx.beginPath(); ctx.roundRect(x - 14, y - 4, 28, 24, 8); ctx.fill();
+    ctx.fillStyle = '#ffe5d9'; ctx.beginPath(); ctx.arc(x, y - 12, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5c3d2e'; ctx.beginPath(); ctx.arc(x, y - 16, 17, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1d3557'; ctx.beginPath(); ctx.arc(x - 6, y - 11, 2.6, 0, Math.PI * 2); ctx.arc(x + 4, y - 11, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(x - 10, y - 7, 3.2, 0, Math.PI * 2); ctx.arc(x + 8, y - 7, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e0fbfc'; ctx.fillRect(x - 38, y - 18, 24, 6);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 16, y - 22, 5, 14);
+  }
+
+  function drawRina(x, y, r) {
+    ctx.fillStyle = '#ff758f';
+    ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 22, y + 22); ctx.lineTo(x - 22, y + 22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff0e6'; ctx.beginPath(); ctx.arc(x, y - 13, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath(); ctx.arc(x, y - 17, 17, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 16, y - 8, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.moveTo(x - 8, y - 28); ctx.lineTo(x, y - 38); ctx.lineTo(x + 8, y - 28); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#590d22'; ctx.beginPath(); ctx.arc(x - 6, y - 12, 2.7, 0, Math.PI * 2); ctx.arc(x + 4, y - 12, 2.7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff9ebb'; ctx.beginPath(); ctx.arc(x - 10, y - 8, 3.2, 0, Math.PI * 2); ctx.arc(x + 8, y - 8, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 16, y + 14); ctx.lineTo(x - 28, y - 22); ctx.stroke();
+    ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(x - 29, y - 25, 7, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawMonster(u, x, y) {
+    const r = u.r;
+    if (u.kind === 'poke') {
+      ctx.fillStyle = '#ffd60a'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(x + 8, y + 3, 4.5, 0, Math.PI * 2); ctx.fill();
+    } else if (u.kind === 'dq') {
+      ctx.fillStyle = '#4cc9f0'; ctx.beginPath(); ctx.arc(x, y + 4, r, Math.PI, 0); ctx.lineTo(x + r, y + r * 0.6); ctx.lineTo(x - r, y + r * 0.6); ctx.closePath(); ctx.fill();
+    } else if (u.kind === 'villain') {
+      ctx.fillStyle = '#3c096c'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff006e'; ctx.fillRect(x - 14, y - r - 6, 8, 12); ctx.fillRect(x + 6, y - r - 6, 8, 12);
+    } else {
+      ctx.fillStyle = '#240046'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.moveTo(x - 20, y - r + 4); ctx.lineTo(x - 10, y - r - 18); ctx.lineTo(x, y - r + 2); ctx.lineTo(x + 10, y - r - 18); ctx.lineTo(x + 20, y - r + 4); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 7, y - 3, 5, 0, Math.PI * 2); ctx.arc(x + 7, y - 3, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x - 5, y - 3, 2.5, 0, Math.PI * 2); ctx.arc(x + 9, y - 3, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawUnit(u) {
+    const bob = Math.sin(state.time * 10 + u.x * 0.05) * 4;
+    const y = GROUND_Y - u.r + bob;
+    ctx.save();
+    if (u.kind === 'ryota') drawRyota(u.x, y, u.r);
+    else if (u.kind === 'rina') drawRina(u.x, y, u.r);
+    else drawMonster(u, u.x, y);
+    if (u.slowTimer > 0) {
+      ctx.strokeStyle = '#c77dff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(u.x, y, u.r + 6, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = '#111'; ctx.fillRect(u.x - 24, y - u.r - 16, 48, 6);
+    ctx.fillStyle = u.side === 'player' ? '#52b788' : '#ef476f';
+    ctx.fillRect(u.x - 23, y - u.r - 15, 46 * Math.max(0, u.hp / u.maxHp), 4);
+    ctx.restore();
+  }
+
+  function render() {
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#480ca8');
+    sky.addColorStop(0.55, '#f7aef8');
+    sky.addColorStop(1, '#fff1e6');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+    ctx.fillStyle = '#52b788';
+    ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+    drawBase(ENEMY_BASE_X, state.enemyHp, state.enemyMaxHp, true);
+    drawBase(PLAYER_BASE_X, state.playerHp, state.playerMaxHp, false);
+    for (const u of state.units) drawUnit(u);
+    for (const ef of state.effects) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ef.alpha);
+      ctx.strokeStyle = ef.color;
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(ef.x, ef.y, ef.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    const bw = 340, bx = (canvas.width - bw) / 2, by = 18;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 22);
+    const ratio = state.hpGauge / state.maxHpGauge;
+    ctx.fillStyle = ratio >= 1 ? '#ffd166' : '#00f5d4';
+    ctx.fillRect(bx, by, bw * ratio, 16);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(ratio >= 1 ? 'HPゲージ MAX! 武器・闇・サイル発動可能' : `HPゲージ ${Math.floor(ratio * 100)}%`, canvas.width / 2, by + 13);
+    if (state.bannerTimer > 0) {
+      ctx.fillStyle = 'rgba(20,10,35,0.82)'; ctx.fillRect(210, 120, 540, 56);
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.strokeRect(210, 120, 540, 56);
+      ctx.fillStyle = '#fff3b0'; ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(state.banner, canvas.width / 2, 157);
+    }
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
